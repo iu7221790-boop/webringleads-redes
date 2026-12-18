@@ -1,0 +1,8 @@
+name = "webringleads"
+compatibility_date = "2026-12-08"
+pages_build_output_dir = "public"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "webringleads-db"
+database_id = "8874c18b-f9c6-46b8-a5a0-9ee9ffbf59f9"
