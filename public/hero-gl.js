@@ -20,6 +20,11 @@
     'mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}',
     'void main(){',
     ' vec2 f=gl_FragCoord.xy;vec3 O=vec3(.957,.702,.102);vec3 col=vec3(0.);',
+    ' // Deep background grid (Layer 1)',
+    ' float dg=abs(sin(T*0.01+f.x*0.01+f.y*0.005))*0.02;',
+    ' float dh=abs(sin(T*0.008+f.x*0.015-f.y*0.008))*0.015;',
+    ' vec3 bgCol=vec3(0.059,0.09,0.188)+vec3(dg,dh,0.02);',
+    ' ',
     ' float cell=46.*S;vec2 uv=f/cell;vec2 r=vec2(1.,1.7320508),h=r*.5;',
     ' vec2 a=mod(uv,r)-h,b=mod(uv-h,r)-h;vec2 g=dot(a,a)<dot(b,b)?a:b;',
     ' float e=.5-max(dot(abs(g),normalize(r)),abs(g.x));float line=1.-smoothstep(0.,1.4/cell,e);',
@@ -41,38 +46,7 @@
     '  vec2 qn=f-n;col+=mix(vec3(.7),O,p)*(1.-smoothstep(0.,1.5*S,abs(sdHex(qn,15.*S))-.6*S))*(.75+p);',
     '  col+=mix(vec3(1.),O,p)*(.06+.6*p)*exp(-length(qn)/(18.*S));}',
     ' float bot=smoothstep(0.,.12,f.y/R.y);',
-    ' gl_FragColor=vec4(vec3(.059,.09,.188)+col*bot,1.);}'
-  ].join('\n'));
-
-  // Enhanced: Multi-layer depth with camera parallax and glowing hex core
-  // Layer 1: Deep background grid with slow orbital motion
-  var BG2 = prog('attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}', [
-    'precision mediump float;',
-    'uniform vec2 R,M;uniform float T,S;',
-    'void main(){',
-    ' vec2 f=gl_FragCoord.xy;',
-    ' // Deep grid lines with slow rotation',
-    ' float g=abs(sin(T*0.01+f.x*0.01+f.y*0.005))*0.02;',
-    ' float h=abs(sin(T*0.008+f.x*0.015-f.y*0.008))*0.015;',
-    ' gl_FragColor=vec4(vec3(0.08,0.06,0.15)+vec3(g,h,0.02),1.);',
-    '}'
-  ].join('\n'));
-
-  // Layer 2: Glowing hex particles orbiting the core
-  var BG3 = prog('attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}', [
-    'precision mediump float;',
-    'uniform vec2 R,M,C;uniform float T,S;',
-    'float sdHex(vec2 p,float r){const vec3 k=vec3(-.866025404,.5,.577350269);p=abs(p);p-=2.*min(dot(k.xy,p),0.)*k.xy;p-=vec2(clamp(p.x,-k.z*r,k.z*r),r);return length(p)*sign(p.y);}',
-    'void main(){',
-    ' vec2 f=gl_FragCoord.xy;',
-    ' vec2 q=rot(T*.05)*(f-C);',
-    ' float h=sdHex(q,44.*S);',
-    ' float a=step(0.,h);',
-    ' vec3 col=mix(vec3(0.1,0.08,0.2),vec3(0.8,0.6,0.3),a)*0.15;',
-    ' float glow=smoothstep(0.8,0.3,h)*sin(T*0.5)*0.1;',
-    ' col=col+vec3(1.)*glow;',
-    ' gl_FragColor=vec4(col,1.);',
-    '}'
+    ' gl_FragColor=vec4(bgCol+col*bot,1.);}'
   ].join('\n'));
 
   var PT = prog([
@@ -116,14 +90,11 @@
   }
 
   function step(dt) {
-    // Main particle step
     var start = cx - W * 0.6;
-    // Layer 1: Deep background grid slow orbital motion
     T += dt;
-    // Layer 2: Glowing hex core pulse
+    // Core pulse
     cp += dt * 0.1;
 
-    // Keep existing step logic
     for (var i = 0; i < N; i++) {
       var x = X[i], y = Y[i], dx, dy, d, s;
       if (PH[i] === 0) {
@@ -162,28 +133,12 @@
 
   function draw(t) {
     gl.viewport(0, 0, cv.width, cv.height); gl.disable(gl.BLEND);
-    // Layer 1: Main hex background
     gl.useProgram(BG); gl.bindBuffer(gl.ARRAY_BUFFER, quad);
     var la = gl.getAttribLocation(BG, 'a'); gl.enableVertexAttribArray(la); gl.vertexAttribPointer(la, 2, gl.FLOAT, false, 0, 0);
     gl.uniform2f(U.R, cv.width, cv.height); gl.uniform1f(U.T, t); gl.uniform1f(U.S, dpr);
     gl.uniform2f(U.M, mx * dpr, (H - my) * dpr); gl.uniform1f(U.MA, ma);
     gl.uniform2f(U.C, cx * dpr, (H - cy) * dpr); gl.uniform1f(U.CP, cp);
     for (var k = 0; k < 3; k++) { gl.uniform2f(UN[k], nodes[k][0] * dpr, (H - nodes[k][1]) * dpr); gl.uniform1f(UP[k], pulse[k]); }
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-
-    // Layer 2: Deep background grid
-    gl.useProgram(BG2); gl.bindBuffer(gl.ARRAY_BUFFER, quad);
-    var la2 = gl.getAttribLocation(BG2, 'a'); gl.enableVertexAttribArray(la2); gl.vertexAttribPointer(la2, 2, gl.FLOAT, false, 0, 0);
-    gl.uniform2f(U.R, cv.width, cv.height); gl.uniform1f(U.T, t); gl.uniform1f(U.S, dpr);
-    gl.uniform2f(U.M, mx * dpr, (H - my) * dpr);
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-
-    // Layer 3: Glowing hex core
-    gl.useProgram(BG3); gl.bindBuffer(gl.ARRAY_BUFFER, quad);
-    var la3 = gl.getAttribLocation(BG3, 'a'); gl.enableVertexAttribArray(la3); gl.vertexAttribPointer(la3, 2, gl.FLOAT, false, 0, 0);
-    gl.uniform2f(U.R, cv.width, cv.height); gl.uniform1f(U.T, t); gl.uniform1f(U.S, dpr);
-    gl.uniform2f(U.M, mx * dpr, (H - my) * dpr); gl.uniform2f(U.C, cx * dpr, (H - cy) * dpr);
-    gl.uniform1f(U.CP, cp);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
     for (var i = 0, j = 0; i < N; i++, j += 4) { buf[j] = X[i]; buf[j + 1] = Y[i]; buf[j + 2] = TT[i]; buf[j + 3] = AL[i]; }
