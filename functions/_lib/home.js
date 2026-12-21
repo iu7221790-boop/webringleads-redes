@@ -270,8 +270,22 @@ export function homeJs(c) {
   const cfg = JSON.stringify({ ga: (S.seo || {}).ga || '', ck: S.cookieText || '' }).replace(/</g, '\\u003c');
   return `<script>document.documentElement.classList.add('js')</script><script src="/hero-gl.js" defer></script><script>(function(){var C=${cfg};
 var $=function(s){return document.querySelector(s)};
-/* jelly buttons: highlight follows the pointer */
-document.querySelectorAll('.oc').forEach(function(c){c.addEventListener('pointermove',function(e){var r=c.getBoundingClientRect();c.style.setProperty('--cx',(e.clientX-r.left)+'px');c.style.setProperty('--cy',(e.clientY-r.top)+'px')})});
+/* jelly buttons & 3D card tilt: highlight follows the pointer */
+document.querySelectorAll('.oc').forEach(function(c){
+  c.addEventListener('pointermove',function(e){
+    var r=c.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+    c.style.setProperty('--cx',x+'px');c.style.setProperty('--cy',y+'px');
+    if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+      var rx=(y-r.height/2)/(r.height/2)*-5,ry=(x-r.width/2)/(r.width/2)*5;
+      c.style.transition='border-color .35s, box-shadow .4s';
+      c.style.transform='perspective(1000px) translateY(-6px) rotateX('+rx+'deg) rotateY('+ry+'deg)';
+    }
+  });
+  c.addEventListener('pointerleave',function(){
+    c.style.transition='transform .5s cubic-bezier(.2,.8,.2,1), border-color .35s, box-shadow .4s';
+    c.style.transform='';
+  });
+});
 document.querySelectorAll('.pill.fill,.pill.jl').forEach(function(b){b.addEventListener('pointermove',function(e){var r=b.getBoundingClientRect();b.style.setProperty('--mx',((e.clientX-r.left)/r.width*100).toFixed(1)+'%');b.style.setProperty('--my',((e.clientY-r.top)/r.height*100).toFixed(1)+'%')});b.addEventListener('pointerleave',function(){b.style.removeProperty('--mx');b.style.removeProperty('--my')})});
 /* footer clock */
 var clk=$('#clk');function tick(){try{clk.textContent='India · '+new Intl.DateTimeFormat('en-IN',{hour:'numeric',minute:'2-digit',hour12:true,timeZone:'Asia/Kolkata'}).format(new Date()).toUpperCase()+' IST'}catch(e){}}if(clk){tick();setInterval(tick,30000)}
